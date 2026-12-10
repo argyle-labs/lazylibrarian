@@ -35,6 +35,10 @@ services:
 docker compose up -d
 ```
 
+### Source pin and libgen patch
+
+[`compose.yml`](compose.yml) mounts [`custom-cont-init.d/`](custom-cont-init.d) into the container. On every start, `99-ll-source-update.sh` swaps in a pinned upstream LazyLibrarian commit, and `zz-ll-libgen-patch.sh` patches libgen search and download on top of it. On Linux hosts the bind mount works as is. Under colima or Docker Desktop on macOS, the directory must be inside a path shared with the VM (colima shares only `$HOME` by default). Otherwise the mount is empty, and the image's bundled source starts without the pin or the patch.
+
 ### Other runtimes
 
 **Podman** — the compose above works with `podman compose up -d`, or run it directly:
@@ -110,5 +114,6 @@ The media facet registers as the ebook and audiobook acquirer (`list`, `search`,
 
 - `src/` — the plugin (pure Rust): the `ServiceBackend` descriptor, API client, library tools, media facet.
 - `docs/` — standalone operator notes.
+- `custom-cont-init.d/` — start-up hooks: upstream source pin, libgen patch.
 - [CAPABILITIES.md](CAPABILITIES.md) — the service-backend contract checklist.
 - `assets/` — plugin icon.

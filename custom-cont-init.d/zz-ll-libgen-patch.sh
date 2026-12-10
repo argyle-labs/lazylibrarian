@@ -14,6 +14,9 @@
 #      one on the ads fetch (upstream already sends one on the file download).
 #   4. Upstream skips non-get.php anchors on the ads page only for libgen.li ->
 #      apply that to every libgen.* mirror.
+#   5. The file download's timeout=90 is a cap on the whole transfer when not
+#      streaming, and the libgen CDN serves ~30 KB/s, so files over ~2.5 MB
+#      never finish -> stream it, which makes 90s a stall timeout instead.
 #
 # Runs as root via linuxserver's /custom-cont-init.d, in ascending filename
 # order. NOTE: the collation ignores the hyphen, so a "99b-" name would sort
@@ -83,6 +86,13 @@ dp_pairs = [
   # (4) skip non-get.php anchors on every libgen mirror, not just libgen.li
   ("if 'get.php' not in output and nhost.netloc == 'libgen.li':\n",
    "if 'get.php' not in output and nhost.netloc.startswith('libgen.'):\n"),
+  # (5) stream the download so the timeout only fires on a stalled transfer
+  ("        response = sess.get(url, headers=headers, timeout=90,\n",
+   "        response = sess.get(url, headers=headers, timeout=90, stream=True,\n"),
+  ("        response = sess.get(url, headers=headers, timeout=90, verify=False)\n",
+   "        response = sess.get(url, headers=headers, timeout=90, verify=False, stream=True)\n"
+   "    response.content = b''.join(response.iter_content())\n"
+   "    response.close()\n"),
 ]
 try:
     r = edit(DP, dp_pairs, guard="'Referer': ('{}://{}/'.format(urlparse(url)")
