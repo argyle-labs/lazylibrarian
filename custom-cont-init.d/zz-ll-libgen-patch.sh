@@ -3,49 +3,53 @@
 # Re-apply the LazyLibrarian libgen (Library Genesis) direct-provider fixes on
 # every container start, AFTER 99-ll-source-update.sh has pinned the app source.
 #
-# Why this exists: the pinned upstream LazyLibrarian (commit 02af0464) cannot
-# actually download from the current libgen.la/.li "tablelibgen" (edition.php)
-# layout. Four bugs, fixed here against directparser.py + downloadmethods.py:
+# Why this exists: the pinned upstream LazyLibrarian (commit 6329e8c3) still
+# mishandles the libgen.la/.li "tablelibgen" (edition.php) layout. Four fixes
+# against directparser.py:
 #   1. Title read from td[0].text = series junk -> pull it from the edition.php
 #      anchor so results survive the fuzzy title match.
 #   2. Over-specified search terms (subtitle + leading series index) return 0
 #      rows -> strip bookSub and a leading "N.N " series index.
-#   3. Anti-hotlink: ads.php/get.php return empty without a same-host Referer ->
-#      send one on both the ads fetch and the final file download.
-#   4. Download-link picker took the first anchor and required http:// -> scan
-#      all anchors for the relative get.php?...&key=... link and resolve it.
+#   3. Anti-hotlink: ads.php returns empty without a same-host Referer -> send
+#      one on the ads fetch (upstream already sends one on the file download).
+#   4. Upstream skips non-get.php anchors on the ads page only for libgen.li ->
+#      apply that to every libgen.* mirror.
+#   5. The file download's timeout=90 is a cap on the whole transfer when not
+#      streaming, and the libgen CDN serves ~30 KB/s, so files over ~2.5 MB
+#      never finish -> stream it, which makes 90s a stall timeout instead.
 #
 # Runs as root via linuxserver's /custom-cont-init.d, in ascending filename
 # order. NOTE: the collation ignores the hyphen, so a "99b-" name would sort
 # BEFORE "99-ll-source-update.sh" (b < l) and get its patches wiped by the
 # source pin. A letter prefix ("zz-") sorts after any "99-" script, so this
 # always runs AFTER the source is pinned. Idempotent and fail-safe: on any
-# error it leaves the source as-is and never blocks container start.
+# error it leaves the source as-is, records the reason in
+# /config/.ll-libgen-patch-failed (removed on success) for health checks, and
+# never blocks container start.
 set -uo pipefail
 
 APP="/app/lazylibrarian/lazylibrarian"
+FAILED_MARKER="/config/.ll-libgen-patch-failed"
 log() { echo "[ll-libgen-patch] $*"; }
 
 [[ -f "${APP}/directparser.py" ]] || { log "directparser.py missing, skipping"; exit 0; }
 
-python3 - "$APP" <<'PYEOF' || { log "patch error — leaving source unpatched"; exit 0; }
-import io, sys, py_compile
+if ! result="$(python3 - "$APP" 2>&1 <<'PYEOF'
+import io, sys
 APP = sys.argv[1]
 DP = f"{APP}/directparser.py"
-DM = f"{APP}/downloadmethods.py"
-changed = []
 
 def edit(path, pairs, guard):
     s = io.open(path, encoding="utf-8").read()
     if guard in s:
-        return "already"
+        return "present"
     for old, new in pairs:
         if old not in s:
             raise RuntimeError(f"anchor not found in {path}: {old[:60]!r}")
         s = s.replace(old, new, 1)
+    compile(s, path, "exec")
     io.open(path, "w", encoding="utf-8").write(s)
-    py_compile.compile(path, doraise=True)
-    return "patched"
+    return "applied"
 
 # ---- directparser.py ----
 dp_pairs = [
@@ -77,75 +81,30 @@ dp_pairs = [
    "    if sterm and sterm != book['searchterm']:\n"
    "        book = dict(book)\n"
    "        book['searchterm'] = sterm\n"),
-  # (3) referer on the ads redirect fetch (host derived from the url)
-  ("                            bookresult, success = fetch_url(url)\n",
-   "                            bookresult, success = fetch_url(url, headers={'User-Agent': get_user_agent(), "
+  # (3) same-host referer on the ads redirect fetch
+  ("                            bookresult, success = fetch_url(url, impersonate='chrome')\n",
+   "                            bookresult, success = fetch_url(url, impersonate='chrome', headers={"
    "'Referer': ('{}://{}/'.format(urlparse(url).scheme, urlparse(url).netloc) if url.startswith('http') else host + '/')})\n"),
-  # (4) scan all anchors for the real get.php download link (relative or absolute)
-  ("""                                for link in new_soup.find_all('a'):
-                                    output = link.get('href')
-                                    if output:
-                                        if ('/get.php' in output or '/download/' in output
-                                                or '/book/' in output or '/fiction/' in output
-                                                or '/main/' in output) and output.startswith('http'):
-                                            url = output
-                                            break
-                                        nhost = urlparse(url)
-                                        nurl = urlparse(output)
-                                        # noinspection PyProtectedMember
-                                        nurl = nurl._replace(scheme=nhost.scheme)
-                                        # noinspection PyProtectedMember
-                                        nurl = nurl._replace(netloc=nhost.netloc)
-                                        url = nurl.geturl()
-                                        break
-""",
-   """                                _adsurl = url
-                                _dl = None
-                                for link in new_soup.find_all('a'):
-                                    output = link.get('href') or ''
-                                    if ('get.php' in output or '/download/' in output
-                                            or '/main/' in output or '/fiction/' in output):
-                                        _dl = output
-                                        break
-                                if _dl:
-                                    if _dl.startswith('http'):
-                                        url = _dl
-                                    else:
-                                        _b = urlparse(_adsurl)
-                                        url = '{}://{}/{}'.format(_b.scheme, _b.netloc, _dl.lstrip('/'))
-"""),
-  # import get_user_agent (used by the referer fix)
-  ("from lazylibrarian.cache import fetch_url\n",
-   "from lazylibrarian.cache import fetch_url\nfrom lazylibrarian.common import get_user_agent\n"),
+  # (4) skip non-get.php anchors on every libgen mirror, not just libgen.li
+  ("if 'get.php' not in output and nhost.netloc == 'libgen.li':\n",
+   "if 'get.php' not in output and nhost.netloc.startswith('libgen.'):\n"),
+  # (5) stream the download so the timeout only fires on a stalled transfer
+  ("        response = sess.get(url, headers=headers, timeout=90,\n",
+   "        response = sess.get(url, headers=headers, timeout=90, stream=True,\n"),
+  ("        response = sess.get(url, headers=headers, timeout=90, verify=False)\n",
+   "        response = sess.get(url, headers=headers, timeout=90, verify=False, stream=True)\n"
+   "    response.content = b''.join(response.iter_content())\n"),
 ]
 try:
-    r = edit(DP, dp_pairs, guard="'Referer': ('{}://{}/'.format(urlparse(url)")
-    changed.append(f"directparser:{r}")
+    print(edit(DP, dp_pairs, guard="'Referer': ('{}://{}/'.format(urlparse(url)"))
 except Exception as e:
-    print(f"directparser FAIL: {e}"); sys.exit(1)
-
-# ---- downloadmethods.py: referer on the final file download ----
-dm_old = "    headers = {'Accept-encoding': 'gzip', 'User-Agent': get_user_agent()}\n"
-dm_new = (dm_old +
-    "    try:\n"
-    "        _rp = urlsplit(make_unicode(dl_url))\n"
-    "        headers['Referer'] = f\"{_rp.scheme}://{_rp.netloc}/\"\n"
-    "    except Exception:\n"
-    "        pass\n")
-try:
-    s = io.open(DM, encoding="utf-8").read()
-    if 'headers[\'Referer\'] = f"{_rp.scheme}' in s:
-        changed.append("downloadmethods:already")
-    elif dm_old not in s:
-        raise RuntimeError("downloadmethods header anchor not found")
-    else:
-        io.open(DM, "w", encoding="utf-8").write(s.replace(dm_old, dm_new))
-        py_compile.compile(DM, doraise=True)
-        changed.append("downloadmethods:patched")
-except Exception as e:
-    print(f"downloadmethods FAIL: {e}"); sys.exit(1)
-
-print(" ".join(changed))
+    print(f"directparser: {e}"); sys.exit(1)
 PYEOF
+)"; then
+    echo "${result}" > "${FAILED_MARKER}"
+    log "patch error, leaving source unpatched (reason in ${FAILED_MARKER}): ${result}"
+    exit 0
+fi
 
-log "libgen patches applied"
+rm -f "${FAILED_MARKER}"
+log "libgen patches ${result}"

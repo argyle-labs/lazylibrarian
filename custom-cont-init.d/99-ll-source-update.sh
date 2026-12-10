@@ -14,7 +14,7 @@
 # (older) code is left in place and LazyLibrarian still comes up.
 set -uo pipefail
 
-PIN_SHA="02af04640b3dd91c4b319e893a8ac15f71d74f34"
+PIN_SHA="6329e8c38f8974b43b96e99e85b68de186e7c053"
 APP_DIR="/app/lazylibrarian"
 MARKER="${APP_DIR}/.pinned_source_sha"
 ARCHIVE="https://gitlab.com/LazyLibrarian/LazyLibrarian/-/archive/${PIN_SHA}/LazyLibrarian-${PIN_SHA}.tar.gz"
