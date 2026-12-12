@@ -286,7 +286,14 @@ mod tests {
                 let query = query.replace(&format!("apikey={KEY}&"), "");
                 log.lock().unwrap().push(query.clone());
                 let (status, body) = route(&query).unwrap_or((404, "Not Found".to_string()));
-                Ok(json!({"status": status, "headers": [], "body": body.into_bytes()}).to_string())
+                Ok(
+                    plugin_toolkit::serde_json::to_string(&plugin_toolkit::abi::HttpResponse {
+                        status,
+                        headers: vec![],
+                        body: body.into_bytes(),
+                    })
+                    .unwrap(),
+                )
             }),
             body,
         );
@@ -338,7 +345,14 @@ mod tests {
                     url.contains("cmd=getAllBooks"),
                     req["max_body_bytes"].clone(),
                 ));
-                Ok(json!({"status": 200, "headers": [], "body": b"[]".to_vec()}).to_string())
+                Ok(
+                    plugin_toolkit::serde_json::to_string(&plugin_toolkit::abi::HttpResponse {
+                        status: 200,
+                        headers: vec![],
+                        body: b"[]".to_vec(),
+                    })
+                    .unwrap(),
+                )
             }),
             || {
                 block(ll().books(&[])).unwrap();
@@ -469,7 +483,11 @@ mod tests {
             Box::new(move |cap: &str, _: &str| {
                 log.lock().unwrap().push(cap.to_string());
                 match cap {
-                    "secret.op" => Ok(json!({"value": null}).to_string()),
+                    "secret.op" => Ok(serde_json::to_string(&plugin_toolkit::abi::SecretReply {
+                        value: None,
+                        found: false,
+                    })
+                    .unwrap()),
                     _ => Err(format!("unexpected {cap}")),
                 }
             }),
