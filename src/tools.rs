@@ -67,32 +67,45 @@ pub struct Failure {
 
 #[orca_struct(args)]
 pub struct EndpointArgs {
-    /// Registered lazylibrarian endpoint name.
+    #[orca(description = "Registered lazylibrarian endpoint name.")]
     #[arg(long)]
     pub name: String,
 }
 
-/// List tracked authors with status and have/total book counts (`getIndex`).
-#[orca_tool(domain = "lazylibrarian", verb = "authors.list", role = "read")]
+#[orca_tool(
+    id = "01a267ea-2463-7128-aa08-01e756db9a9b",
+    domain = "lazylibrarian",
+    verb = "authors.list",
+    role = "read",
+    description = "List tracked authors with status and have/total book counts (`getIndex`)."
+)]
 async fn lazylibrarian_authors_list(args: EndpointArgs, _ctx: &ToolCtx) -> Result<Vec<Author>> {
     connect(&args.name).await?.authors().await
 }
 
 #[orca_struct(args)]
 pub struct BooksArgs {
-    /// Registered lazylibrarian endpoint name.
+    #[orca(description = "Registered lazylibrarian endpoint name.")]
     #[arg(long)]
     pub name: String,
-    /// Only books with this ebook status (`Wanted`, `Open`, `Skipped`, ...). At least one of status, audio_status, author_id or limit is required.
+    #[orca(
+        description = "Only books with this ebook status (`Wanted`, `Open`, `Skipped`, ...). At least one of status, audio_status, author_id or limit is required."
+    )]
     #[arg(long)]
     pub status: Option<String>,
-    /// Only books with this audiobook status. At least one of status, audio_status, author_id or limit is required.
+    #[orca(
+        description = "Only books with this audiobook status. At least one of status, audio_status, author_id or limit is required."
+    )]
     #[arg(long)]
     pub audio_status: Option<String>,
-    /// Only books by this author id (`getAuthor`, bounded to that author). At least one of status, audio_status, author_id or limit is required.
+    #[orca(
+        description = "Only books by this author id (`getAuthor`, bounded to that author). At least one of status, audio_status, author_id or limit is required."
+    )]
     #[arg(long)]
     pub author_id: Option<String>,
-    /// Return at most this many books, applied after every filter. At least one of status, audio_status, author_id or limit is required.
+    #[orca(
+        description = "Return at most this many books, applied after every filter. At least one of status, audio_status, author_id or limit is required."
+    )]
     #[arg(long)]
     pub limit: Option<u32>,
 }
@@ -136,28 +149,35 @@ pub async fn list_books(ll: &Ll, args: &BooksArgs) -> Result<Vec<Book>> {
     ll.books(&params).await
 }
 
-/// List books with ebook and audiobook status, ISBN, author, language and
-/// publication date (`getAllBooks`, or `getAuthor` with an author id). Requires a status, audio
-/// status, author id or limit.
-#[orca_tool(domain = "lazylibrarian", verb = "books.list", role = "read")]
+#[orca_tool(
+    id = "01a267ea-2463-7b26-abc2-ca3d9406e4c5",
+    domain = "lazylibrarian",
+    verb = "books.list",
+    role = "read",
+    description = "List books with ebook and audiobook status, ISBN, author, language and publication date (`getAllBooks`, or `getAuthor` with an author id). Requires a status, audio status, author id or limit."
+)]
 async fn lazylibrarian_books_list(args: BooksArgs, _ctx: &ToolCtx) -> Result<Vec<Book>> {
     list_books(&connect(&args.name).await?, &args).await
 }
 
 #[orca_struct(args)]
 pub struct ParityArgs {
-    /// Registered lazylibrarian endpoint name.
+    #[orca(description = "Registered lazylibrarian endpoint name.")]
     #[arg(long)]
     pub name: String,
-    /// Include books where either format is `Ignored`.
+    #[orca(description = "Include books where either format is `Ignored`.")]
     #[arg(long)]
     #[serde(default)]
     pub include_ignored: bool,
 }
 
-/// List books whose ebook and audiobook availability differ, with which
-/// format is missing. Input for the ebook and audiobook parity report.
-#[orca_tool(domain = "lazylibrarian", verb = "parity.list", role = "read")]
+#[orca_tool(
+    id = "01a267ea-2463-74db-9c64-73739f06c15c",
+    domain = "lazylibrarian",
+    verb = "parity.list",
+    role = "read",
+    description = "List books whose ebook and audiobook availability differ, with which format is missing. Input for the ebook and audiobook parity report."
+)]
 async fn lazylibrarian_parity_list(args: ParityArgs, _ctx: &ToolCtx) -> Result<Vec<ParityRow>> {
     let books = parity_books(&connect(&args.name).await?, args.include_ignored).await?;
     Ok(parity::parity(books, args.include_ignored))
@@ -188,13 +208,13 @@ pub async fn parity_books(ll: &Ll, include_ignored: bool) -> Result<Vec<Book>> {
 
 #[orca_struct(args)]
 pub struct WantArgs {
-    /// Registered lazylibrarian endpoint name.
+    #[orca(description = "Registered lazylibrarian endpoint name.")]
     #[arg(long)]
     pub name: String,
-    /// Book ids to mark Wanted. Comma-separated on the CLI.
+    #[orca(description = "Book ids to mark Wanted. Comma-separated on the CLI.")]
     #[arg(long, value_delimiter = ',', required = true)]
     pub book_ids: Vec<String>,
-    /// Which format to mark Wanted.
+    #[orca(description = "Which format to mark Wanted.")]
     #[arg(long, value_enum, default_value_t = Format::Ebook)]
     #[serde(default)]
     pub format: Format,
@@ -239,8 +259,9 @@ pub async fn want_books(ll: &Ll, args: &WantArgs) -> Result<WantReport> {
     Ok(report)
 }
 
-/// Mark books Wanted for the ebook, audiobook or both (`queueBook`).
 #[orca_tool(
+    id = "01a267ea-2463-71d4-a731-c3f8f7042d4c",
+    description = "Mark books Wanted for the ebook, audiobook or both (`queueBook`).",
     domain = "lazylibrarian",
     verb = "books.want",
     role = "admin",
@@ -252,10 +273,10 @@ async fn lazylibrarian_books_want(args: WantArgs, _ctx: &ToolCtx) -> Result<Want
 
 #[orca_struct(args)]
 pub struct SearchArgs {
-    /// Registered lazylibrarian endpoint name.
+    #[orca(description = "Registered lazylibrarian endpoint name.")]
     #[arg(long)]
     pub name: String,
-    /// Which format's wanted books to search for.
+    #[orca(description = "Which format's wanted books to search for.")]
     #[arg(long, value_enum, default_value_t = Format::Both)]
     #[serde(default = "both")]
     pub format: Format,
@@ -284,9 +305,9 @@ pub async fn search_wanted(ll: &Ll, format: Format) -> Result<StartedReport> {
     })
 }
 
-/// Search providers for every Wanted book (`forceBookSearch`). Runs in the
-/// background on the server.
 #[orca_tool(
+    id = "01a267ea-2463-70eb-ab95-b64ed6c616ef",
+    description = "Search providers for every Wanted book (`forceBookSearch`). Runs in the background on the server.",
     domain = "lazylibrarian",
     verb = "wanted.search",
     role = "admin",
@@ -298,14 +319,14 @@ async fn lazylibrarian_wanted_search(args: SearchArgs, _ctx: &ToolCtx) -> Result
 
 #[orca_struct(args)]
 pub struct ScanArgs {
-    /// Registered lazylibrarian endpoint name.
+    #[orca(description = "Registered lazylibrarian endpoint name.")]
     #[arg(long)]
     pub name: String,
-    /// Which library to rescan.
+    #[orca(description = "Which library to rescan.")]
     #[arg(long, value_enum, default_value_t = Format::Both)]
     #[serde(default = "both")]
     pub format: Format,
-    /// Rescan only this author's books.
+    #[orca(description = "Rescan only this author's books.")]
     #[arg(long)]
     pub author_id: Option<String>,
 }
@@ -348,9 +369,9 @@ pub async fn scan_library(ll: &Ll, args: &ScanArgs) -> Result<ScanReport> {
     Ok(report)
 }
 
-/// Rescan the ebook and/or audiobook library (`forceLibraryScan`,
-/// `forceAudioBookScan`). Runs in the background on the server.
 #[orca_tool(
+    id = "01a267ea-2463-7568-b621-c006d7546617",
+    description = "Rescan the ebook and/or audiobook library (`forceLibraryScan`, `forceAudioBookScan`). Runs in the background on the server.",
     domain = "lazylibrarian",
     verb = "library.scan",
     role = "admin",
@@ -362,13 +383,13 @@ async fn lazylibrarian_library_scan(args: ScanArgs, _ctx: &ToolCtx) -> Result<Sc
 
 #[orca_struct(args)]
 pub struct SkipArgs {
-    /// Registered lazylibrarian endpoint name.
+    #[orca(description = "Registered lazylibrarian endpoint name.")]
     #[arg(long)]
     pub name: String,
-    /// Book ids to mark Skipped. Comma-separated on the CLI.
+    #[orca(description = "Book ids to mark Skipped. Comma-separated on the CLI.")]
     #[arg(long, value_delimiter = ',', required = true)]
     pub book_ids: Vec<String>,
-    /// Which format to mark Skipped.
+    #[orca(description = "Which format to mark Skipped.")]
     #[arg(long, value_enum, default_value_t = Format::Ebook)]
     #[serde(default)]
     pub format: Format,
@@ -413,10 +434,9 @@ pub async fn skip_books(ll: &Ll, args: &SkipArgs) -> Result<SkipReport> {
     Ok(report)
 }
 
-/// Mark books Skipped for the ebook, audiobook or both (`unqueueBook`), so
-/// searches stop grabbing a book whose releases keep failing. LazyLibrarian's
-/// API has no per-release blocklist; this is its skip.
 #[orca_tool(
+    id = "01a267ea-2463-7a60-98b9-103d95b9a73c",
+    description = "Mark books Skipped for the ebook, audiobook or both (`unqueueBook`), so searches stop grabbing a book whose releases keep failing. LazyLibrarian's API has no per-release blocklist; this is its skip.",
     domain = "lazylibrarian",
     verb = "books.skip",
     role = "admin",
@@ -428,14 +448,15 @@ async fn lazylibrarian_books_skip(args: SkipArgs, _ctx: &ToolCtx) -> Result<Skip
 
 #[orca_struct(args)]
 pub struct ProcessArgs {
-    /// Registered lazylibrarian endpoint name.
+    #[orca(description = "Registered lazylibrarian endpoint name.")]
     #[arg(long)]
     pub name: String,
-    /// Directory on the LazyLibrarian host to import from. Omitted, its
-    /// configured download directories.
+    #[orca(
+        description = "Directory on the LazyLibrarian host to import from. Omitted, its configured download directories."
+    )]
     #[arg(long)]
     pub dir: Option<String>,
-    /// Import without checking the download client's state.
+    #[orca(description = "Import without checking the download client's state.")]
     #[arg(long)]
     #[serde(default)]
     pub ignore_client: bool,
@@ -457,9 +478,9 @@ pub async fn process_downloads(ll: &Ll, args: &ProcessArgs) -> Result<ProcessRep
     })
 }
 
-/// Import completed downloads into the library (`forceProcess`). Runs to
-/// completion before returning.
 #[orca_tool(
+    id = "01a267ea-2463-72b2-95f2-c6ff3d4669af",
+    description = "Import completed downloads into the library (`forceProcess`). Runs to completion before returning.",
     domain = "lazylibrarian",
     verb = "downloads.process",
     role = "admin",
