@@ -571,7 +571,12 @@ mod tests {
 
     #[test]
     fn tools_declare_roles_and_gating() {
-        let role = |n| plugin_toolkit::dispatch::required_role(n);
+        let role = |n: &str| {
+            plugin_toolkit::tool_registry::registered_tools()
+                .iter()
+                .find(|t| t.name() == n)
+                .map(|t| t.required_role())
+        };
         for n in [
             "lazylibrarian.authors.list",
             "lazylibrarian.books.list",
@@ -579,7 +584,11 @@ mod tests {
         ] {
             assert_eq!(role(n), Some("read"), "{n}");
         }
-        let gated = plugin_toolkit::dispatch::execute_gated_names();
+        let gated = plugin_toolkit::tool_registry::registered_tools()
+            .iter()
+            .filter(|t| t.execute_gated())
+            .map(|t| t.name())
+            .collect::<Vec<_>>();
         for n in [
             "lazylibrarian.books.want",
             "lazylibrarian.wanted.search",

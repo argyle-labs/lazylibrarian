@@ -919,8 +919,14 @@ mod tests {
                         json!({"name": "ll", "dryRun": true}),
                     ),
                 ] {
-                    let out = block(plugin_toolkit::dispatch::dispatch(tool, args, &ctx))
-                        .unwrap_or_else(|e| panic!("{tool}: {e:#}"));
+                    let out = block(
+                        plugin_toolkit::tool_registry::registered_tools()
+                            .iter()
+                            .find(|t| t.name() == tool)
+                            .unwrap()
+                            .run_json(args, &ctx),
+                    )
+                    .unwrap_or_else(|e| panic!("{tool}: {e:#}"));
                     assert_eq!(out["dryRun"], json!(true), "{tool}: {out}");
                 }
             },
