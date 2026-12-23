@@ -11,5 +11,5 @@ fn main() -> plugin_toolkit::anyhow::Result<()> {
         .service(lazylibrarian::LazylibrarianBackend::new("lazylibrarian"))
         .media(lazylibrarian::LlMedia::acquires(MediaType::Ebooks))
         .media(lazylibrarian::LlMedia::acquires(MediaType::Audiobooks))
-        .serve(&plugin_toolkit::tool_registry::INVENTORY_DISPATCHER)
+        .serve()
 }

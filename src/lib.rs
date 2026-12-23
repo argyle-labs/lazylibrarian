@@ -895,7 +895,7 @@ mod tests {
 
     #[test]
     fn dry_run_writes_make_no_http_request() {
-        let cfg = std::sync::Arc::new(plugin_toolkit::contract::config::Config::load().unwrap());
+        let cfg = std::sync::Arc::new(plugin_toolkit::contract::config::Config::sandboxed());
         let ctx = plugin_toolkit::contract::ToolCtx::new(cfg);
         let caps = Arc::new(Mutex::new(Vec::new()));
         let log = caps.clone();
