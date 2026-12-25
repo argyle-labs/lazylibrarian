@@ -27,6 +27,7 @@ pub struct Book {
     pub published: Option<String>,
     pub ebook_status: Option<String>,
     pub audio_status: Option<String>,
+    pub series: Option<String>,
 }
 
 #[orca_struct]
@@ -201,18 +202,31 @@ impl Ll {
         }
     }
 
-    pub async fn scan(&self, library: &str, author_id: Option<&str>) -> Result<()> {
+    pub async fn search_book(&self, book_id: &str, library: &str) -> Result<()> {
+        check_id(book_id)?;
+        self.command("searchBook", &[("id", book_id), ("type", library)])
+            .await
+    }
+
+    pub async fn scan(
+        &self,
+        library: &str,
+        author_id: Option<&str>,
+        dir: Option<&str>,
+    ) -> Result<()> {
         let cmd = match library {
             "AudioBook" => "forceAudioBookScan",
             _ => "forceLibraryScan",
         };
-        match author_id {
-            Some(id) => {
-                check_id(id)?;
-                self.command(cmd, &[("id", id)]).await
-            }
-            None => self.command(cmd, &[]).await,
+        let mut params = Vec::new();
+        if let Some(id) = author_id {
+            check_id(id)?;
+            params.push(("id", id));
         }
+        if let Some(d) = dir {
+            params.push(("dir", d));
+        }
+        self.command(cmd, &params).await
     }
 
     fn excerpt(&self, text: &str) -> String {
@@ -323,6 +337,7 @@ pub fn parse_book(row: &Value) -> Book {
         published: opt_str(field(row, "BookDate")),
         ebook_status: opt_str(field(row, "Status")),
         audio_status: opt_str(field(row, "AudioStatus")),
+        series: opt_str(field(row, "SeriesDisplay")),
     }
 }
 

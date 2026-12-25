@@ -71,14 +71,13 @@ impl ServiceBackend for LazylibrarianBackend {
 }
 
 pub mod api;
+pub mod media;
 pub mod parity;
 pub mod tools;
 
+pub use media::LlMedia;
+
 use plugin_toolkit::clap;
-use plugin_toolkit::media::{
-    Capability, MediaBackend, MediaError, MediaIdentity, MediaItem, MediaMutation, MediaType,
-    MediaUnit,
-};
 
 #[plugin_toolkit::endpoint_resource(plugin = "lazylibrarian")]
 pub struct LazylibrarianEndpoint {
@@ -86,146 +85,6 @@ pub struct LazylibrarianEndpoint {
     #[secret]
     pub api_key: String,
     pub enabled: bool,
-}
-
-#[derive(Debug, Clone)]
-pub struct LlMedia {
-    media_type: MediaType,
-}
-
-impl LlMedia {
-    pub fn acquires(media_type: MediaType) -> Self {
-        Self { media_type }
-    }
-
-    pub fn ll_type(&self) -> &'static str {
-        match self.media_type {
-            MediaType::Audiobooks => "AudioBook",
-            _ => "eBook",
-        }
-    }
-
-    async fn connect(&self) -> Result<api::Ll, MediaError> {
-        let rows = endpoint_db::list()
-            .map_err(|e| MediaError::Transport(format!("read endpoints: {e}")))?;
-        let ep = rows
-            .into_iter()
-            .filter(|r| r.enabled)
-            .min_by(|a, b| a.name.cmp(&b.name))
-            .ok_or_else(|| MediaError::NotFound("no enabled lazylibrarian endpoint".into()))?;
-        tools::connect(&ep.name).await.map_err(transport)
-    }
-
-    fn to_item(&self, b: api::Book) -> MediaItem {
-        let status = match self.media_type {
-            MediaType::Audiobooks => b.audio_status,
-            _ => b.ebook_status,
-        };
-        MediaItem {
-            id: b.id,
-            title: b.title,
-            status,
-            path: None,
-        }
-    }
-}
-
-fn transport(e: plugin_toolkit::anyhow::Error) -> MediaError {
-    MediaError::Transport(format!("{e:#}"))
-}
-
-#[plugin_toolkit::orca_async]
-impl MediaBackend for LlMedia {
-    fn name(&self) -> &str {
-        "lazylibrarian"
-    }
-    fn media_type(&self) -> MediaType {
-        self.media_type
-    }
-    fn capabilities(&self) -> Vec<Capability> {
-        vec![
-            Capability::DownloadedBy,
-            Capability::List,
-            Capability::Search,
-            Capability::LibraryAdd,
-            Capability::Units,
-        ]
-    }
-    fn endpoint(&self) -> String {
-        String::new()
-    }
-
-    async fn list(&self) -> Result<Vec<MediaItem>, MediaError> {
-        let books = self.connect().await?.books(&[]).await.map_err(transport)?;
-        Ok(books.into_iter().map(|b| self.to_item(b)).collect())
-    }
-
-    async fn search(&self, query: &str) -> Result<Vec<MediaItem>, MediaError> {
-        let books = self
-            .connect()
-            .await?
-            .find_books(query)
-            .await
-            .map_err(transport)?;
-        Ok(books.into_iter().map(|b| self.to_item(b)).collect())
-    }
-
-    async fn library_add(&self, item_ref: &str) -> Result<MediaMutation, MediaError> {
-        let ty = self.ll_type();
-        self.connect()
-            .await?
-            .queue_book(item_ref, ty)
-            .await
-            .map_err(transport)?;
-        Ok(MediaMutation {
-            ok: true,
-            message: Some(format!("queueBook id={item_ref} type={ty}")),
-        })
-    }
-
-    async fn units(&self) -> Result<Vec<MediaUnit>, MediaError> {
-        let books = self.connect().await?.books(&[]).await.map_err(transport)?;
-        Ok(units(books, self.media_type))
-    }
-}
-
-pub fn units(books: Vec<api::Book>, media_type: MediaType) -> Vec<MediaUnit> {
-    books
-        .into_iter()
-        .filter_map(|b| to_unit(b, media_type))
-        .collect()
-}
-
-pub fn to_unit(b: api::Book, media_type: MediaType) -> Option<MediaUnit> {
-    let status = match media_type {
-        MediaType::Audiobooks => b.audio_status.as_deref(),
-        MediaType::Ebooks => b.ebook_status.as_deref(),
-        _ => return None,
-    };
-    if b.title.is_empty() || parity::availability(status) != parity::Availability::Have {
-        return None;
-    }
-    let mut identity = MediaIdentity {
-        title: b.title,
-        year: b
-            .published
-            .as_deref()
-            .and_then(|d| d.get(..4))
-            .and_then(|y| y.parse().ok()),
-        external_ids: Vec::new(),
-        series: None,
-    };
-    if let Some(isbn) = &b.isbn {
-        identity = identity.with_external_id("isbn", isbn, media_type);
-    }
-    Some(MediaUnit {
-        media_type,
-        identity,
-        variants: Vec::new(),
-        sources: Vec::new(),
-        downloaded_by: vec!["lazylibrarian".to_string()],
-        served_by: Vec::new(),
-    })
 }
 
 #[cfg(test)]
@@ -240,27 +99,6 @@ mod tests {
     fn declares_provider() {
         let b = LazylibrarianBackend::new("lazylibrarian");
         assert_eq!(b.provider(), "lazylibrarian");
-    }
-
-    #[test]
-    fn media_facet_is_a_downloaded_by_acquirer() {
-        let m = LlMedia::acquires(MediaType::Ebooks);
-        assert_eq!(m.name(), "lazylibrarian");
-        assert_eq!(m.media_type(), MediaType::Ebooks);
-        for cap in [
-            Capability::DownloadedBy,
-            Capability::List,
-            Capability::Search,
-            Capability::LibraryAdd,
-            Capability::Units,
-        ] {
-            assert!(m.capabilities().contains(&cap), "missing {cap:?}");
-        }
-        assert_eq!(
-            LlMedia::acquires(MediaType::Audiobooks).ll_type(),
-            "AudioBook"
-        );
-        assert_eq!(m.ll_type(), "eBook");
     }
 
     pub(crate) fn serve<F>(
@@ -329,7 +167,8 @@ mod tests {
         );
         assert_eq!(calls, vec!["cmd=getAllBooks"]);
         assert_eq!(got[0].id, "GB1");
-        let audio = LlMedia::acquires(MediaType::Audiobooks).to_item(got[0].clone());
+        let audio =
+            LlMedia::acquires(plugin_toolkit::media::MediaType::Audiobooks).to_item(got[0].clone());
         assert_eq!(audio.status.as_deref(), Some("Skipped"));
     }
 
@@ -376,7 +215,12 @@ mod tests {
             Box::new(move |_cap: &str, req: &str| {
                 let req: serde_json::Value = serde_json::from_str(req).unwrap();
                 log.lock().unwrap().push(req["timeout_ms"].clone());
-                Ok(json!({"status": 200, "headers": [], "body": b"[]".to_vec()}).to_string())
+                Ok(serde_json::to_string(&plugin_toolkit::abi::HttpResponse {
+                    status: 200,
+                    headers: vec![],
+                    body: b"[]".to_vec(),
+                })
+                .unwrap())
             }),
             || {
                 block(ll().books(&[])).unwrap();
@@ -545,11 +389,6 @@ mod tests {
         assert_eq!(*caps.lock().unwrap(), vec!["secret.op"]);
     }
 
-    fn ok_route(q: &str) -> Option<(u16, String)> {
-        let _ = q;
-        Some((200, "OK".to_string()))
-    }
-
     #[test]
     fn authors_read_getindex() {
         let calls = serve(
@@ -562,206 +401,6 @@ mod tests {
             || assert_eq!(block(ll().authors()).unwrap()[0].id, "A1"),
         );
         assert_eq!(calls, vec!["cmd=getIndex"]);
-    }
-
-    #[test]
-    fn books_list_filters_server_side() {
-        let calls = serve(
-            |_| {
-                Some((
-                    200,
-                    json!([{"BookID": "B1", "Status": "Wanted"}]).to_string(),
-                ))
-            },
-            || {
-                let args = tools::BooksArgs {
-                    name: "ll".into(),
-                    status: Some("Wanted".into()),
-                    audio_status: Some("Skipped".into()),
-                    author_id: None,
-                    limit: Some(50),
-                };
-                assert_eq!(block(tools::list_books(&ll(), &args)).unwrap()[0].id, "B1");
-            },
-        );
-        assert_eq!(
-            calls,
-            vec!["cmd=getAllBooks&status=Wanted&audiostatus=Skipped&limit=50"]
-        );
-    }
-
-    #[test]
-    fn books_list_by_author_uses_getauthor_and_limits_after_filtering() {
-        let calls = serve(
-            |_| {
-                Some((
-                    200,
-                    json!({
-                        "author": [{"AuthorID": "A1", "AuthorName": "N"}],
-                        "books": [
-                            {"BookID": "B1", "AuthorID": "A1", "Status": "Skipped"},
-                            {"BookID": "B2", "AuthorID": "A1", "Status": "Wanted"},
-                            {"BookID": "B3", "AuthorID": "A1", "Status": "Wanted"},
-                            {"BookID": "B4", "AuthorID": "A1", "Status": "Wanted"}
-                        ]
-                    })
-                    .to_string(),
-                ))
-            },
-            || {
-                let mut args = tools::BooksArgs {
-                    name: "ll".into(),
-                    status: None,
-                    audio_status: None,
-                    author_id: Some("A1".into()),
-                    limit: None,
-                };
-                assert_eq!(block(tools::list_books(&ll(), &args)).unwrap().len(), 4);
-                args.status = Some("Wanted".into());
-                args.limit = Some(2);
-                let got = block(tools::list_books(&ll(), &args)).unwrap();
-                let ids: Vec<_> = got.iter().map(|b| b.id.as_str()).collect();
-                assert_eq!(ids, ["B2", "B3"]);
-                assert_eq!(got[0].author.as_deref(), Some("N"));
-            },
-        );
-        assert_eq!(calls, vec!["cmd=getAuthor&id=A1", "cmd=getAuthor&id=A1"]);
-    }
-
-    #[test]
-    fn books_list_refuses_unbounded_call() {
-        let calls = serve(
-            |_| Some((200, "[]".into())),
-            || {
-                let args = tools::BooksArgs {
-                    name: "ll".into(),
-                    status: None,
-                    audio_status: None,
-                    author_id: None,
-                    limit: None,
-                };
-                let err = block(tools::list_books(&ll(), &args))
-                    .unwrap_err()
-                    .to_string();
-                for name in [
-                    "status (--status)",
-                    "audio_status (--audio-status)",
-                    "author_id (--author-id)",
-                    "limit (--limit)",
-                ] {
-                    assert!(err.contains(name), "{err}");
-                }
-                for (status, _) in parity::STATUSES {
-                    assert!(err.contains(status), "{err}");
-                }
-            },
-        );
-        assert!(calls.is_empty(), "{calls:?}");
-    }
-
-    #[test]
-    fn books_list_limit_alone_is_bounded() {
-        let calls = serve(
-            |_| Some((200, "[]".into())),
-            || {
-                let args = tools::BooksArgs {
-                    name: "ll".into(),
-                    status: None,
-                    audio_status: None,
-                    author_id: None,
-                    limit: Some(10),
-                };
-                block(tools::list_books(&ll(), &args)).unwrap();
-            },
-        );
-        assert_eq!(calls, vec!["cmd=getAllBooks&limit=10"]);
-    }
-
-    #[test]
-    fn parity_queries_non_skipped_statuses_per_format_and_dedupes() {
-        let mut got = Vec::new();
-        let calls = serve(
-            |q| {
-                let body = match q {
-                    "cmd=getAllBooks&status=Open" => json!([
-                        {"BookID": "B1", "Status": "Open", "AudioStatus": "Skipped"},
-                        {"BookID": "B2", "Status": "Open", "AudioStatus": "Open"}
-                    ]),
-                    "cmd=getAllBooks&status=Wanted" => json!([
-                        {"BookID": "B3", "Status": "Wanted", "AudioStatus": "Open"}
-                    ]),
-                    "cmd=getAllBooks&audiostatus=Open" => json!([
-                        {"BookID": "B2", "Status": "Open", "AudioStatus": "Open"},
-                        {"BookID": "B3", "Status": "Wanted", "AudioStatus": "Open"}
-                    ]),
-                    q if q.starts_with("cmd=getAllBooks&") => json!([]),
-                    _ => return None,
-                };
-                Some((200, body.to_string()))
-            },
-            || {
-                let books = block(tools::parity_books(&ll(), false)).unwrap();
-                got = parity::parity(books, false);
-            },
-        );
-        assert!(!calls.contains(&"cmd=getAllBooks".to_string()), "{calls:?}");
-        assert!(!calls.iter().any(|c| c.contains("Ignored")), "{calls:?}");
-        assert_eq!(calls.len(), 10, "{calls:?}");
-        let ids: Vec<&str> = got.iter().map(|r| r.book.id.as_str()).collect();
-        assert_eq!(ids, vec!["B1", "B3"]);
-    }
-
-    #[test]
-    fn parity_include_ignored_also_queries_ignored() {
-        let calls = serve(
-            |_| Some((200, "[]".to_string())),
-            || {
-                block(tools::parity_books(&ll(), true)).unwrap();
-            },
-        );
-        assert!(calls.contains(&"cmd=getAllBooks&status=Ignored".to_string()));
-        assert!(calls.contains(&"cmd=getAllBooks&audiostatus=Ignored".to_string()));
-    }
-
-    #[test]
-    fn parity_queries_every_non_skipped_status_for_both_formats() {
-        let calls = serve(
-            |_| Some((200, "[]".to_string())),
-            || {
-                block(tools::parity_books(&ll(), true)).unwrap();
-            },
-        );
-        for (status, a) in parity::STATUSES {
-            assert_ne!(*a, parity::Availability::Skipped);
-            for key in ["status", "audiostatus"] {
-                let q = format!("cmd=getAllBooks&{key}={status}");
-                assert!(calls.contains(&q), "{q} missing from {calls:?}");
-            }
-        }
-    }
-
-    #[test]
-    fn parity_finds_audio_only_book_via_audiostatus() {
-        let mut got = Vec::new();
-        serve(
-            |q| {
-                let body = match q {
-                    "cmd=getAllBooks&audiostatus=Have" => json!([
-                        {"BookID": "B9", "Status": "Skipped", "AudioStatus": "Have"}
-                    ]),
-                    q if q.starts_with("cmd=getAllBooks&") => json!([]),
-                    _ => return None,
-                };
-                Some((200, body.to_string()))
-            },
-            || {
-                let books = block(tools::parity_books(&ll(), false)).unwrap();
-                got = parity::parity(books, false);
-            },
-        );
-        assert_eq!(got.len(), 1);
-        assert_eq!(got[0].book.id, "B9");
-        assert_eq!(got[0].gap, parity::ParityGap::EbookMissing);
     }
 
     #[test]
@@ -791,142 +430,6 @@ mod tests {
     }
 
     #[test]
-    fn want_both_queues_each_format_and_reports_failures() {
-        let calls = serve(
-            |q| {
-                if q.contains("id=BAD&type=AudioBook") {
-                    Some((200, "Invalid id: BAD".to_string()))
-                } else {
-                    ok_route(q)
-                }
-            },
-            || {
-                let args = tools::WantArgs {
-                    name: "ll".into(),
-                    book_ids: vec!["B1".into(), "BAD".into()],
-                    format: tools::Format::Both,
-                };
-                let r = block(tools::want_books(&ll(), &args)).unwrap();
-                let got: Vec<(&str, tools::Format, bool)> = r
-                    .results
-                    .iter()
-                    .map(|x| (x.id.as_str(), x.format, x.wanted))
-                    .collect();
-                assert_eq!(
-                    got,
-                    vec![
-                        ("B1", tools::Format::Ebook, true),
-                        ("B1", tools::Format::Audiobook, true),
-                        ("BAD", tools::Format::Ebook, true),
-                        ("BAD", tools::Format::Audiobook, false),
-                    ]
-                );
-                assert!(r.results[3]
-                    .error
-                    .as_deref()
-                    .unwrap()
-                    .contains("Invalid id"));
-            },
-        );
-        assert_eq!(calls.len(), 4);
-    }
-
-    #[test]
-    fn want_rejects_bad_ids_before_any_call() {
-        let calls = serve(ok_route, || {
-            let args = tools::WantArgs {
-                name: "ll".into(),
-                book_ids: vec!["B1".into(), "x&cmd=shutdown".into()],
-                format: tools::Format::Ebook,
-            };
-            assert!(block(tools::want_books(&ll(), &args)).is_err());
-        });
-        assert!(calls.is_empty());
-    }
-
-    #[test]
-    fn wanted_search_passes_type_only_for_one_format() {
-        let calls = serve(ok_route, || {
-            assert!(
-                block(tools::search_wanted(&ll(), tools::Format::Both))
-                    .unwrap()
-                    .started
-            );
-            block(tools::search_wanted(&ll(), tools::Format::Audiobook)).unwrap();
-        });
-        assert_eq!(
-            calls,
-            vec!["cmd=forceBookSearch", "cmd=forceBookSearch&type=AudioBook"]
-        );
-    }
-
-    #[test]
-    fn wanted_search_fails_when_no_search_method_is_configured() {
-        serve(
-            |_| Some((200, "No search methods set, check config".to_string())),
-            || {
-                let e = block(tools::search_wanted(&ll(), tools::Format::Both)).unwrap_err();
-                assert!(e.to_string().contains("No search methods"), "{e}");
-            },
-        );
-    }
-
-    #[test]
-    fn scan_both_runs_ebook_and_audiobook_scans() {
-        let calls = serve(ok_route, || {
-            let args = tools::ScanArgs {
-                name: "ll".into(),
-                format: tools::Format::Both,
-                author_id: Some("A1".into()),
-            };
-            let r = block(tools::scan_library(&ll(), &args)).unwrap();
-            assert_eq!(
-                r.started,
-                vec![tools::Format::Ebook, tools::Format::Audiobook]
-            );
-        });
-        assert_eq!(
-            calls,
-            vec!["cmd=forceLibraryScan&id=A1", "cmd=forceAudioBookScan&id=A1"]
-        );
-    }
-
-    fn scan_args() -> tools::ScanArgs {
-        tools::ScanArgs {
-            name: "ll".into(),
-            format: tools::Format::Both,
-            author_id: None,
-        }
-    }
-
-    #[test]
-    fn scan_both_reports_a_partial_start() {
-        serve(
-            |q| {
-                if q.starts_with("cmd=forceAudioBookScan") {
-                    Some((500, "boom".to_string()))
-                } else {
-                    ok_route(q)
-                }
-            },
-            || {
-                let r = block(tools::scan_library(&ll(), &scan_args())).unwrap();
-                assert_eq!(r.started, vec![tools::Format::Ebook]);
-                assert_eq!(r.failed[0].id, "audiobook");
-                assert!(r.failed[0].error.contains("HTTP 500"), "{:?}", r.failed);
-            },
-        );
-    }
-
-    #[test]
-    fn scan_fails_when_no_format_starts() {
-        serve(
-            |_| Some((500, "boom".to_string())),
-            || assert!(block(tools::scan_library(&ll(), &scan_args())).is_err()),
-        );
-    }
-
-    #[test]
     fn transport_errors_carrying_the_url_are_redacted() {
         let e = plugin_toolkit::capsink::with_cap_sink(
             Box::new(|_: &str, _: &str| {
@@ -939,86 +442,6 @@ mod tests {
         assert!(e.starts_with("getIndex:"), "{e}");
         assert!(!e.contains(KEY), "{e}");
         assert!(e.contains("apikey=***"), "{e}");
-    }
-
-    #[test]
-    fn dry_run_writes_make_no_http_request() {
-        let cfg = std::sync::Arc::new(plugin_toolkit::contract::config::Config::sandboxed());
-        let ctx = plugin_toolkit::contract::ToolCtx::new(cfg);
-        let caps = Arc::new(Mutex::new(Vec::new()));
-        let log = caps.clone();
-        plugin_toolkit::capsink::with_cap_sink(
-            Box::new(move |cap: &str, _: &str| {
-                log.lock().unwrap().push(cap.to_string());
-                Err(format!("unexpected {cap}"))
-            }),
-            || {
-                for (tool, args) in [
-                    (
-                        "lazylibrarian.books.want",
-                        json!({"name": "ll", "book_ids": ["B1"], "format": "both", "dryRun": true}),
-                    ),
-                    (
-                        "lazylibrarian.wanted.search",
-                        json!({"name": "ll", "dryRun": true}),
-                    ),
-                    (
-                        "lazylibrarian.library.scan",
-                        json!({"name": "ll", "dryRun": true}),
-                    ),
-                ] {
-                    let out = block(
-                        plugin_toolkit::tool_registry::registered_tools()
-                            .iter()
-                            .find(|t| t.name() == tool)
-                            .unwrap()
-                            .run_json(args, &ctx),
-                    )
-                    .unwrap_or_else(|e| panic!("{tool}: {e:#}"));
-                    assert_eq!(out["dryRun"], json!(true), "{tool}: {out}");
-                }
-            },
-        );
-        let caps = caps.lock().unwrap();
-        assert!(!caps.iter().any(|c| c == "http.request"), "{caps:?}");
-    }
-
-    #[test]
-    fn units_carry_isbn_and_only_owned_format() {
-        let mut got = Vec::new();
-        serve(
-            |_| {
-                Some((
-                    200,
-                    json!([
-                        {"BookID": "B1", "BookName": "The Way of Kings", "BookIsbn": "0-7653-2635-5",
-                         "BookDate": "2010-08-31", "Status": "Open", "audiostatus": "Wanted"},
-                        {"BookID": "B2", "BookName": "Elantris", "Status": "Skipped", "audiostatus": "Open"}
-                    ])
-                    .to_string(),
-                ))
-            },
-            || {
-                let books = block(ll().books(&[])).unwrap();
-                got = units(books.clone(), MediaType::Ebooks);
-                assert_eq!(
-                    units(books.clone(), MediaType::Audiobooks)[0]
-                        .identity
-                        .title,
-                    "Elantris"
-                );
-                assert!(units(books, MediaType::Movies).is_empty());
-            },
-        );
-        assert_eq!(got.len(), 1);
-        let u = &got[0];
-        assert_eq!(u.identity.year, Some(2010));
-        assert_eq!(u.downloaded_by, vec!["lazylibrarian"]);
-        assert!(u
-            .identity
-            .external_ids
-            .iter()
-            .any(|e| e.source == "isbn" && e.id == "9780765326355"));
     }
 }
 
