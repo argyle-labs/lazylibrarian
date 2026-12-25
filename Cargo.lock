@@ -544,8 +544,9 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "orca-acquisition"
-version = "0.2.1-rc.21"
-source = "git+https://github.com/argyle-labs/orca?branch=feat%2Fmedia-seam-verbs#1163e9c0503ec61316d8b138bc79fae99018eb9f"
+version = "0.2.9-rc.12.media-seam.1"
+source = "sparse+https://gitea.scottkey.me/api/packages/argyle-labs/cargo/"
+checksum = "6851d2bd4d0dbbdb98607e06c71dd05855476f0e91d9d6c7311e0e887a9ed1bd"
 dependencies = [
  "orca-contract",
  "schemars",
@@ -556,8 +557,9 @@ dependencies = [
 
 [[package]]
 name = "orca-contract"
-version = "0.2.1-rc.21"
-source = "git+https://github.com/argyle-labs/orca?branch=feat%2Fmedia-seam-verbs#1163e9c0503ec61316d8b138bc79fae99018eb9f"
+version = "0.2.9-rc.12.media-seam.1"
+source = "sparse+https://gitea.scottkey.me/api/packages/argyle-labs/cargo/"
+checksum = "e1c23b389ec4fbf6f4df85bf392aed8447fb1a001fdc922a8290d6507a1156a2"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -573,8 +575,9 @@ dependencies = [
 
 [[package]]
 name = "orca-deploy-target"
-version = "0.2.1-rc.21"
-source = "git+https://github.com/argyle-labs/orca?branch=feat%2Fmedia-seam-verbs#1163e9c0503ec61316d8b138bc79fae99018eb9f"
+version = "0.2.9-rc.12.media-seam.1"
+source = "sparse+https://gitea.scottkey.me/api/packages/argyle-labs/cargo/"
+checksum = "101ef7026d9874e94c8b60398125cb0d35ab32205c1b9e8abc4d6f63a1b06e1f"
 dependencies = [
  "async-trait",
  "orca-plugin-abi",
@@ -588,8 +591,9 @@ dependencies = [
 
 [[package]]
 name = "orca-derive"
-version = "0.2.1-rc.21"
-source = "git+https://github.com/argyle-labs/orca?branch=feat%2Fmedia-seam-verbs#1163e9c0503ec61316d8b138bc79fae99018eb9f"
+version = "0.2.9-rc.12.media-seam.1"
+source = "sparse+https://gitea.scottkey.me/api/packages/argyle-labs/cargo/"
+checksum = "0aea8436e1049ec731aba43ed81dc2b1f88f0cc42fd6a78bd8e623175f5d24d3"
 dependencies = [
  "orca-derive-support",
  "proc-macro2",
@@ -599,8 +603,9 @@ dependencies = [
 
 [[package]]
 name = "orca-derive-resource"
-version = "0.2.1-rc.21"
-source = "git+https://github.com/argyle-labs/orca?branch=feat%2Fmedia-seam-verbs#1163e9c0503ec61316d8b138bc79fae99018eb9f"
+version = "0.2.9-rc.12.media-seam.1"
+source = "sparse+https://gitea.scottkey.me/api/packages/argyle-labs/cargo/"
+checksum = "e4e4bf0d335122cb0d2b2d75214e0c141476c40b7c71c2803a7694d98423998a"
 dependencies = [
  "orca-derive-support",
  "proc-macro2",
@@ -610,8 +615,9 @@ dependencies = [
 
 [[package]]
 name = "orca-derive-support"
-version = "0.2.1-rc.21"
-source = "git+https://github.com/argyle-labs/orca?branch=feat%2Fmedia-seam-verbs#1163e9c0503ec61316d8b138bc79fae99018eb9f"
+version = "0.2.9-rc.12.media-seam.1"
+source = "sparse+https://gitea.scottkey.me/api/packages/argyle-labs/cargo/"
+checksum = "ff96ad8191bbb8eb860a5b877f88193020ab0e57c14e45d377e0402f8a46c09f"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -621,8 +627,9 @@ dependencies = [
 
 [[package]]
 name = "orca-derive-tool"
-version = "0.2.1-rc.21"
-source = "git+https://github.com/argyle-labs/orca?branch=feat%2Fmedia-seam-verbs#1163e9c0503ec61316d8b138bc79fae99018eb9f"
+version = "0.2.9-rc.12.media-seam.1"
+source = "sparse+https://gitea.scottkey.me/api/packages/argyle-labs/cargo/"
+checksum = "5ee4a7585924c64a3ba835cf85537bea539f14207816dc2309e8d67424ac5245"
 dependencies = [
  "orca-derive-support",
  "orca-verb-shape",
@@ -633,16 +640,18 @@ dependencies = [
 
 [[package]]
 name = "orca-env"
-version = "0.2.1-rc.21"
-source = "git+https://github.com/argyle-labs/orca?branch=feat%2Fmedia-seam-verbs#1163e9c0503ec61316d8b138bc79fae99018eb9f"
+version = "0.2.9-rc.12.media-seam.1"
+source = "sparse+https://gitea.scottkey.me/api/packages/argyle-labs/cargo/"
+checksum = "5335b42b8abd8aa2262fff0936028fc0f6a520b4e06953bbfea75c3d07df00bc"
 dependencies = [
  "orca-utils",
 ]
 
 [[package]]
 name = "orca-macro-runtime"
-version = "0.2.1-rc.21"
-source = "git+https://github.com/argyle-labs/orca?branch=feat%2Fmedia-seam-verbs#1163e9c0503ec61316d8b138bc79fae99018eb9f"
+version = "0.2.9-rc.12.media-seam.1"
+source = "sparse+https://gitea.scottkey.me/api/packages/argyle-labs/cargo/"
+checksum = "91d01e5834f8a6e7cfc1e93a9087fefb45ed8767f74ae79bd66d838f69d5f73b"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -662,8 +671,9 @@ dependencies = [
 
 [[package]]
 name = "orca-media"
-version = "0.2.1-rc.21"
-source = "git+https://github.com/argyle-labs/orca?branch=feat%2Fmedia-seam-verbs#1163e9c0503ec61316d8b138bc79fae99018eb9f"
+version = "0.2.9-rc.12.media-seam.1"
+source = "sparse+https://gitea.scottkey.me/api/packages/argyle-labs/cargo/"
+checksum = "b92a83863cca8741f46d903a6afb7d37daeacc4ecc1b61165e0e21515843af27"
 dependencies = [
  "num-traits",
  "orca-derive",
@@ -677,8 +687,9 @@ dependencies = [
 
 [[package]]
 name = "orca-plugin-abi"
-version = "0.2.1-rc.21"
-source = "git+https://github.com/argyle-labs/orca?branch=feat%2Fmedia-seam-verbs#1163e9c0503ec61316d8b138bc79fae99018eb9f"
+version = "0.2.9-rc.12.media-seam.1"
+source = "sparse+https://gitea.scottkey.me/api/packages/argyle-labs/cargo/"
+checksum = "5987b6d2fc5a2688f5a4d804cdbaafac22101881cbe444094b2636d21ae6212c"
 dependencies = [
  "schemars",
  "serde",
@@ -686,8 +697,9 @@ dependencies = [
 
 [[package]]
 name = "orca-plugin-proto"
-version = "0.2.1-rc.21"
-source = "git+https://github.com/argyle-labs/orca?branch=feat%2Fmedia-seam-verbs#1163e9c0503ec61316d8b138bc79fae99018eb9f"
+version = "0.2.9-rc.12.media-seam.1"
+source = "sparse+https://gitea.scottkey.me/api/packages/argyle-labs/cargo/"
+checksum = "73a5104c3d2fb172fcf4c91cafa6c9e00573da0a88b3c46e4182c2e3be7bb74f"
 dependencies = [
  "orca-plugin-abi",
  "serde",
@@ -697,8 +709,9 @@ dependencies = [
 
 [[package]]
 name = "orca-plugin-toolkit"
-version = "0.2.1-rc.21"
-source = "git+https://github.com/argyle-labs/orca?branch=feat%2Fmedia-seam-verbs#1163e9c0503ec61316d8b138bc79fae99018eb9f"
+version = "0.2.9-rc.12.media-seam.1"
+source = "sparse+https://gitea.scottkey.me/api/packages/argyle-labs/cargo/"
+checksum = "6c471532cf31eb8b26bac7ea75f4f109b6787859aad794da72335c60bdde35ee"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -733,8 +746,9 @@ dependencies = [
 
 [[package]]
 name = "orca-service"
-version = "0.2.1-rc.21"
-source = "git+https://github.com/argyle-labs/orca?branch=feat%2Fmedia-seam-verbs#1163e9c0503ec61316d8b138bc79fae99018eb9f"
+version = "0.2.9-rc.12.media-seam.1"
+source = "sparse+https://gitea.scottkey.me/api/packages/argyle-labs/cargo/"
+checksum = "8baf9c8a63d7565f45921733580d6f2abd706d86dc91e4cbd315e0bf37743c85"
 dependencies = [
  "orca-contract",
  "orca-deploy-target",
@@ -748,8 +762,9 @@ dependencies = [
 
 [[package]]
 name = "orca-storage"
-version = "0.2.1-rc.21"
-source = "git+https://github.com/argyle-labs/orca?branch=feat%2Fmedia-seam-verbs#1163e9c0503ec61316d8b138bc79fae99018eb9f"
+version = "0.2.9-rc.12.media-seam.1"
+source = "sparse+https://gitea.scottkey.me/api/packages/argyle-labs/cargo/"
+checksum = "8250563208696072330bc80aff1e226e59563cd860690bfca20baec86efec737"
 dependencies = [
  "orca-derive",
  "orca-utils",
@@ -761,8 +776,9 @@ dependencies = [
 
 [[package]]
 name = "orca-tool-registry"
-version = "0.2.1-rc.21"
-source = "git+https://github.com/argyle-labs/orca?branch=feat%2Fmedia-seam-verbs#1163e9c0503ec61316d8b138bc79fae99018eb9f"
+version = "0.2.9-rc.12.media-seam.1"
+source = "sparse+https://gitea.scottkey.me/api/packages/argyle-labs/cargo/"
+checksum = "1e3fe3475f4857656b916341e842d7cf6ceb84c98e7dec6cc1d241e98d3262e7"
 dependencies = [
  "anyhow",
  "clap",
@@ -780,8 +796,9 @@ dependencies = [
 
 [[package]]
 name = "orca-utils"
-version = "0.2.1-rc.21"
-source = "git+https://github.com/argyle-labs/orca?branch=feat%2Fmedia-seam-verbs#1163e9c0503ec61316d8b138bc79fae99018eb9f"
+version = "0.2.9-rc.12.media-seam.1"
+source = "sparse+https://gitea.scottkey.me/api/packages/argyle-labs/cargo/"
+checksum = "eafdcf67caab22f233d64ffc530db013092967fad82b3a65f4bc2fc80c61503d"
 dependencies = [
  "anyhow",
  "base64",
@@ -809,8 +826,9 @@ dependencies = [
 
 [[package]]
 name = "orca-verb-shape"
-version = "0.2.1-rc.21"
-source = "git+https://github.com/argyle-labs/orca?branch=feat%2Fmedia-seam-verbs#1163e9c0503ec61316d8b138bc79fae99018eb9f"
+version = "0.2.9-rc.12.media-seam.1"
+source = "sparse+https://gitea.scottkey.me/api/packages/argyle-labs/cargo/"
+checksum = "fdbb94c600f5e7f947db844b78861dc917697dd8b9563fd1ef807229201c310b"
 
 [[package]]
 name = "parking_lot"
