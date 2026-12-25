@@ -84,31 +84,34 @@ orca service.backup lazylibrarian      # location-agnostic backup (tar; PBS on P
 orca service.configure lazylibrarian   # apply config via the upstream API
 ```
 
-Library tools translate the LazyLibrarian API (`/api?cmd=...`). The endpoint stores
-routes only; the API key is the scoped secret `api_key`. Reads need `read`, writes
-need `admin`; writes run when called and accept `dryRun` for a preview.
+The plugin speaks the LazyLibrarian API (`/api?cmd=...`). The endpoint stores
+routes only; the API key is the scoped secret `api_key`.
 
-| Tool | Upstream command |
+Library work goes through orca's generic `media.*` tools: the plugin implements
+the `MediaBackend` seam as the ebook and audiobook acquirer (`downloaded_by`).
+Identities are matched by ISBN or Open Library id, falling back to an exact
+title; status aggregates across every sibling edition of a work. Every write
+honours `dryRun`.
+
+| Seam verb | Upstream command |
 |---|---|
-| `lazylibrarian.authors.list` | `getIndex` |
-| `lazylibrarian.books.list` | `getAllBooks` (`status`, `audiostatus`) |
-| `lazylibrarian.parity.list` | `getAllBooks`, books whose ebook and audiobook availability differ |
-| `lazylibrarian.books.want` | `queueBook` (`type=eBook`/`AudioBook`) |
-| `lazylibrarian.wanted.search` | `forceBookSearch` |
-| `lazylibrarian.library.scan` | `forceLibraryScan`, `forceAudioBookScan` |
-| `lazylibrarian.books.skip` | `unqueueBook` (`type=eBook`/`AudioBook`), marks Skipped |
-| `lazylibrarian.downloads.process` | `forceProcess` (`dir`, `ignoreclient`) |
+| `list`, `units`, `library_state` | `getAllBooks`, one call per non-`Skipped` status |
+| `wanted_list` | `getAllBooks` per wanted and held status |
+| `want` | `queueBook` (+ `searchBook` with `search_now`) |
+| `skip` | `unqueueBook` on every wanting edition |
+| `wanted_search` | `forceBookSearch`, or `searchBook` per identity |
+| `import_trigger` | `forceProcess` |
+| `scan`, `rescan` | `forceLibraryScan` / `forceAudioBookScan` (`dir`, author `id`) |
+| `parity` | `getAllBooks` held rows, works held in one format only |
+| `search`, `library_add` | `findBook`, `queueBook` |
 
-`books.list` takes `limit`. `parity.list` and the media `units` read the whole
-`getAllBooks` table: upstream offers `limit` without an offset, so a partial read
-would silently drop books from the report.
+The only bespoke tool is `lazylibrarian.authors.list` (`getIndex`).
+`want`, `skip`, item scans and per-identity searches read the whole catalog to
+resolve an identity: upstream has no lookup by ISBN.
 
 **Upgrading from an older endpoint:** `base_url` and the inline `api_key` are gone.
 Set the endpoint's routes and store the key as its `api_key` secret; an endpoint
 without routes fails with `endpoint <name> has no routes`.
-
-The media facet registers as the ebook and audiobook acquirer (`list`, `search`,
-`library_add`, `units`).
 
 ## Layout
 

@@ -6,6 +6,7 @@ use plugin_toolkit::reqwest::Client as HttpClient;
 use plugin_toolkit::serde_json::{self, Value};
 
 const ALL_BOOKS_MAX_BODY: u64 = 64 * 1024 * 1024;
+const ALL_BOOKS_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(300);
 
 pub struct Ll {
     base_url: String,
@@ -26,6 +27,7 @@ pub struct Book {
     pub published: Option<String>,
     pub ebook_status: Option<String>,
     pub audio_status: Option<String>,
+    pub series: Option<String>,
 }
 
 #[orca_struct]
@@ -84,13 +86,20 @@ impl Ll {
             |r, (k, v)| r.query(&QueryParam::new(k, v)),
         );
         let req = match max_body {
-            Some(bytes) => req.max_body(bytes),
+            Some(bytes) => req.max_body(bytes).timeout(ALL_BOOKS_TIMEOUT),
             None => req,
         };
-        let resp = req
-            .send()
-            .await
-            .map_err(|e| anyhow!("{cmd}: {}", self.excerpt(&e.to_string())))?;
+        let resp = req.send().await.map_err(|e| {
+            let msg = self.excerpt(&e.to_string());
+            if max_body.is_some() && msg.contains("decoding response body") {
+                anyhow!(
+                    "{cmd}: body read interrupted (timeout, connection reset, or upstream \
+                     closed early) ({msg}); narrow the call with status, audio_status or limit"
+                )
+            } else {
+                anyhow!("{cmd}: {msg}")
+            }
+        })?;
         let status = resp.status();
         if matches!(status.as_u16(), 502..=504) {
             return Err(UpstreamUnavailable {
@@ -193,18 +202,31 @@ impl Ll {
         }
     }
 
-    pub async fn scan(&self, library: &str, author_id: Option<&str>) -> Result<()> {
+    pub async fn search_book(&self, book_id: &str, library: &str) -> Result<()> {
+        check_id(book_id)?;
+        self.command("searchBook", &[("id", book_id), ("type", library)])
+            .await
+    }
+
+    pub async fn scan(
+        &self,
+        library: &str,
+        author_id: Option<&str>,
+        dir: Option<&str>,
+    ) -> Result<()> {
         let cmd = match library {
             "AudioBook" => "forceAudioBookScan",
             _ => "forceLibraryScan",
         };
-        match author_id {
-            Some(id) => {
-                check_id(id)?;
-                self.command(cmd, &[("id", id)]).await
-            }
-            None => self.command(cmd, &[]).await,
+        let mut params = Vec::new();
+        if let Some(id) = author_id {
+            check_id(id)?;
+            params.push(("id", id));
         }
+        if let Some(d) = dir {
+            params.push(("dir", d));
+        }
+        self.command(cmd, &params).await
     }
 
     fn excerpt(&self, text: &str) -> String {
@@ -315,6 +337,7 @@ pub fn parse_book(row: &Value) -> Book {
         published: opt_str(field(row, "BookDate")),
         ebook_status: opt_str(field(row, "Status")),
         audio_status: opt_str(field(row, "AudioStatus")),
+        series: opt_str(field(row, "SeriesDisplay")),
     }
 }
 
