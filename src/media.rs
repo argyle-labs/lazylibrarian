@@ -3,9 +3,9 @@ use std::collections::{HashMap, HashSet};
 use plugin_toolkit::media::identity::canonicalize;
 use plugin_toolkit::media::{
     best_state, AddRequest, ImportRequest, LibraryEntry, LibraryState, MediaBackend,
-    MediaCapability, MediaError, MediaIdentity, MediaItem, MediaMutation, MediaType, MediaUnit,
-    ParityEntry, ParityRequest, RequestState, RequestStatus, RescanTarget, ScanRequest, Scope,
-    SeriesRef, SkipRequest, WantedSearchRequest,
+    MediaCapability, MediaError, MediaIdentity, MediaItem, MediaMutation, MediaScanRequest,
+    MediaType, MediaUnit, ParityEntry, ParityRequest, RequestState, RequestStatus, RescanTarget,
+    Scope, SeriesRef, SkipRequest, WantedSearchRequest,
 };
 
 use crate::api::{Book, Ll};
@@ -462,7 +462,11 @@ async fn scan_with(
     Ok(done(format!("started {what}")))
 }
 
-pub async fn scan(ll: &Ll, mt: MediaType, req: &ScanRequest) -> Result<MediaMutation, MediaError> {
+pub async fn scan(
+    ll: &Ll,
+    mt: MediaType,
+    req: &MediaScanRequest,
+) -> Result<MediaMutation, MediaError> {
     scan_scope(ll, mt, &req.scope, req.dry_run).await
 }
 
@@ -673,7 +677,7 @@ impl MediaBackend for LlMedia {
         rescan(&self.connect().await?, self.media_type, target).await
     }
 
-    async fn scan(&self, req: &ScanRequest) -> Result<MediaMutation, MediaError> {
+    async fn scan(&self, req: &MediaScanRequest) -> Result<MediaMutation, MediaError> {
         scan(&self.connect().await?, self.media_type, req).await
     }
 
@@ -1077,7 +1081,7 @@ mod tests {
     fn scan_maps_each_scope() {
         let mut err = None;
         let calls = serve(route(fixture()), || {
-            let req = |scope, dry_run| ScanRequest { scope, dry_run };
+            let req = |scope, dry_run| MediaScanRequest { scope, dry_run };
             block(scan(&ll(), MediaType::Ebooks, &req(Scope::All, true))).unwrap();
             block(scan(&ll(), MediaType::Ebooks, &req(Scope::All, false))).unwrap();
             block(scan(
