@@ -1,9 +1,6 @@
 #![allow(clippy::disallowed_types)]
 
-use plugin_toolkit::service::{
-    BoxFuture, Routes, Runtime, ServiceBackend, ServiceCapability, ServiceError, ServiceStatus,
-    WorkloadSpec,
-};
+use plugin_toolkit::service::{Runtime, ServiceBackend, ServiceCapability};
 
 #[derive(Debug, Clone)]
 pub struct LazylibrarianBackend {
@@ -41,32 +38,6 @@ impl ServiceBackend for LazylibrarianBackend {
 
     fn data_paths(&self) -> Vec<String> {
         vec!["/config".to_string()]
-    }
-
-    fn workload_spec<'a>(
-        &'a self,
-        _runtime: Runtime,
-        _instance: &'a str,
-        _routes: &'a Routes,
-    ) -> BoxFuture<'a, Result<WorkloadSpec, ServiceError>> {
-        Box::pin(async move { Err(ServiceError::unimplemented("lazylibrarian.workload_spec")) })
-    }
-
-    fn configure<'a>(
-        &'a self,
-        _instance: &'a str,
-        _routes: &'a Routes,
-        _config: &'a str,
-    ) -> BoxFuture<'a, Result<(), ServiceError>> {
-        Box::pin(async move { Err(ServiceError::unimplemented("lazylibrarian.configure")) })
-    }
-
-    fn status<'a>(
-        &'a self,
-        _instance: &'a str,
-        _routes: &'a Routes,
-    ) -> BoxFuture<'a, Result<ServiceStatus, ServiceError>> {
-        Box::pin(async move { Err(ServiceError::unimplemented("lazylibrarian.status")) })
     }
 }
 
