@@ -18,7 +18,7 @@ name = "lazylibrarian"
 path = "src/main.rs"
 
 [dependencies]
-plugin-toolkit = { git = "https://github.com/argyle-labs/orca", branch = "main", version = "0.2.1-rc.21", package = "orca-plugin-toolkit", default-features = false, features = ["tools", "db", "delegated-http"] }
+plugin-toolkit = { git = "https://github.com/argyle-labs/orca", branch = "main", package = "orca-plugin-toolkit", default-features = false, features = ["tools", "db", "delegated-http"] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt"] }
