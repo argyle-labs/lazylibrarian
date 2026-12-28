@@ -15,7 +15,7 @@ pub struct Ll {
 }
 
 #[orca_struct]
-#[derive(Debug, Clone, PartialEq)]
+#[derive(PartialEq)]
 pub struct Book {
     pub id: String,
     pub title: String,
@@ -31,7 +31,7 @@ pub struct Book {
 }
 
 #[orca_struct]
-#[derive(Debug, Clone, PartialEq)]
+#[derive(PartialEq)]
 pub struct Author {
     pub id: String,
     pub name: String,
