@@ -9,8 +9,8 @@ use plugin_toolkit::media::{
 };
 
 use crate::api::{Book, Ll};
+use crate::instance;
 use crate::parity::{self, Availability};
-use crate::{endpoint_db, tools};
 
 #[derive(Debug, Clone)]
 pub struct LlMedia {
@@ -26,15 +26,10 @@ impl LlMedia {
         ll_type(self.media_type)
     }
 
-    async fn connect(&self) -> Result<Ll, MediaError> {
-        let rows = endpoint_db::list()
-            .map_err(|e| MediaError::Transport(format!("read endpoints: {e}")))?;
-        let ep = rows
-            .into_iter()
-            .filter(|r| r.enabled)
-            .min_by(|a, b| a.name.cmp(&b.name))
-            .ok_or_else(|| MediaError::NotFound("no enabled lazylibrarian endpoint".into()))?;
-        tools::connect(&ep.name).await.map_err(transport)
+    fn connect(&self) -> Result<Ll, MediaError> {
+        instance::connect(None)
+            .map_err(transport)?
+            .ok_or_else(|| MediaError::NotFound("no enabled lazylibrarian instance".into()))
     }
 
     pub fn to_item(&self, b: Book) -> MediaItem {
@@ -58,7 +53,6 @@ fn ll_type(mt: MediaType) -> &'static str {
     }
 }
 
-/// `getAllBooks` filter key for the format's status column.
 fn status_key(mt: MediaType) -> &'static str {
     match mt {
         MediaType::Audiobooks => "audiostatus",
@@ -96,8 +90,6 @@ fn wanting(s: RequestState) -> bool {
     )
 }
 
-/// Sibling editions of one work share title and author but not BookID or ISBN,
-/// so this is the key status aggregates over.
 fn work_key(b: &Book) -> String {
     let author = b.author.as_deref().or(b.author_id.as_deref()).unwrap_or("");
     format!(
@@ -151,9 +143,6 @@ pub fn identity(b: &Book, mt: MediaType) -> MediaIdentity {
     id
 }
 
-/// Every row of the work `wanted` names, the directly matched row first.
-/// External ids win; the title is only a fallback, and an ambiguous title is
-/// refused rather than acting on the wrong book.
 fn resolve<'a>(
     wanted: &MediaIdentity,
     books: &'a [Book],
@@ -203,8 +192,6 @@ fn ids_detail(rows: &[&Book]) -> String {
     format!("lazylibrarian ids {}", ids.join(","))
 }
 
-/// One `getAllBooks` per status, deduped by id: the catalog's bulk is
-/// `Skipped`, so filtering server-side keeps reads to the rows that matter.
 async fn fetch<'s>(
     ll: &Ll,
     key: &str,
@@ -352,8 +339,6 @@ pub async fn skip(ll: &Ll, mt: MediaType, req: &SkipRequest) -> Result<RequestSt
     })
 }
 
-/// Held rows are read alongside wanted ones so a work wanted on one edition but
-/// already imported on a sibling reports `imported`, not `wanted`.
 pub async fn wanted_list(ll: &Ll, mt: MediaType) -> Result<Vec<RequestStatus>, MediaError> {
     let books = rows_in(ll, mt, &[Availability::Wanted, Availability::Have]).await?;
     Ok(group(&books)
@@ -399,8 +384,6 @@ pub async fn wanted_search(
     Ok(done(format!("{verb} {} type={ty}", ids.join(","))))
 }
 
-/// `forceProcess` has no per-book filter, so an identity-scoped request imports
-/// every completed download; that is a superset and never drops anything.
 pub async fn import_trigger(ll: &Ll, req: &ImportRequest) -> Result<MediaMutation, MediaError> {
     let scope = if req.identity.is_some() {
         " (lazylibrarian imports all completed downloads, not one book)"
@@ -470,7 +453,6 @@ pub async fn scan(
     scan_scope(ll, mt, &req.scope, req.dry_run).await
 }
 
-/// LazyLibrarian scans directories, so a file path rescans its parent.
 pub async fn rescan(ll: &Ll, mt: MediaType, t: &RescanTarget) -> Result<MediaMutation, MediaError> {
     let path = t.new_path.as_deref().or(t.old_path.as_deref());
     if let Some(p) = path {
@@ -540,8 +522,6 @@ fn token_format(token: &str) -> Option<MediaType> {
     }
 }
 
-/// A gap is a work held in one format and not the other, judged across every
-/// sibling edition: the ebook may be held on one row and the audiobook on another.
 pub async fn parity(
     ll: &Ll,
     mt: MediaType,
@@ -611,7 +591,7 @@ pub fn to_unit(b: Book, media_type: MediaType) -> Option<MediaUnit> {
     })
 }
 
-#[plugin_toolkit::orca_async]
+#[plugin_toolkit::prelude::orca::seam]
 impl MediaBackend for LlMedia {
     fn name(&self) -> &str {
         "lazylibrarian"
@@ -644,24 +624,18 @@ impl MediaBackend for LlMedia {
     }
 
     async fn list(&self) -> Result<Vec<MediaItem>, MediaError> {
-        let books = list(&self.connect().await?, self.media_type).await?;
+        let books = list(&self.connect()?, self.media_type).await?;
         Ok(books.into_iter().map(|b| self.to_item(b)).collect())
     }
 
     async fn search(&self, query: &str) -> Result<Vec<MediaItem>, MediaError> {
-        let books = self
-            .connect()
-            .await?
-            .find_books(query)
-            .await
-            .map_err(transport)?;
+        let books = self.connect()?.find_books(query).await.map_err(transport)?;
         Ok(books.into_iter().map(|b| self.to_item(b)).collect())
     }
 
     async fn library_add(&self, item_ref: &str) -> Result<MediaMutation, MediaError> {
         let ty = self.ll_type();
-        self.connect()
-            .await?
+        self.connect()?
             .queue_book(item_ref, ty)
             .await
             .map_err(transport)?;
@@ -669,44 +643,44 @@ impl MediaBackend for LlMedia {
     }
 
     async fn units(&self) -> Result<Vec<MediaUnit>, MediaError> {
-        let books = held(&self.connect().await?, self.media_type).await?;
+        let books = held(&self.connect()?, self.media_type).await?;
         Ok(units(books, self.media_type))
     }
 
     async fn rescan(&self, target: &RescanTarget) -> Result<MediaMutation, MediaError> {
-        rescan(&self.connect().await?, self.media_type, target).await
+        rescan(&self.connect()?, self.media_type, target).await
     }
 
     async fn scan(&self, req: &MediaScanRequest) -> Result<MediaMutation, MediaError> {
-        scan(&self.connect().await?, self.media_type, req).await
+        scan(&self.connect()?, self.media_type, req).await
     }
 
     async fn library_state(&self, scope: &Scope) -> Result<LibraryState, MediaError> {
-        library_state(&self.connect().await?, self.media_type, scope).await
+        library_state(&self.connect()?, self.media_type, scope).await
     }
 
     async fn want(&self, req: &AddRequest) -> Result<RequestStatus, MediaError> {
-        want(&self.connect().await?, self.media_type, req).await
+        want(&self.connect()?, self.media_type, req).await
     }
 
     async fn skip(&self, req: &SkipRequest) -> Result<RequestStatus, MediaError> {
-        skip(&self.connect().await?, self.media_type, req).await
+        skip(&self.connect()?, self.media_type, req).await
     }
 
     async fn wanted_list(&self) -> Result<Vec<RequestStatus>, MediaError> {
-        wanted_list(&self.connect().await?, self.media_type).await
+        wanted_list(&self.connect()?, self.media_type).await
     }
 
     async fn wanted_search(&self, req: &WantedSearchRequest) -> Result<MediaMutation, MediaError> {
-        wanted_search(&self.connect().await?, self.media_type, req).await
+        wanted_search(&self.connect()?, self.media_type, req).await
     }
 
     async fn import_trigger(&self, req: &ImportRequest) -> Result<MediaMutation, MediaError> {
-        import_trigger(&self.connect().await?, req).await
+        import_trigger(&self.connect()?, req).await
     }
 
     async fn parity(&self, req: &ParityRequest) -> Result<Vec<ParityEntry>, MediaError> {
-        parity(&self.connect().await?, self.media_type, req).await
+        parity(&self.connect()?, self.media_type, req).await
     }
 }
 
@@ -733,8 +707,6 @@ mod tests {
         ]
     }
 
-    /// Answers `getAllBooks` like LazyLibrarian: filtered by `status` /
-    /// `audiostatus` when given; every other command answers `OK`.
     fn route(rows: Vec<Value>) -> impl Fn(&str) -> Option<(u16, String)> {
         move |q: &str| {
             if !q.starts_with("cmd=getAllBooks") {

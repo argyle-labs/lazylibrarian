@@ -18,7 +18,6 @@ pub enum Availability {
     Ignored,
 }
 
-/// Every LazyLibrarian status outside the `Skipped` bucket; anything absent maps to `Skipped`.
 pub const STATUSES: &[(&str, Availability)] = &[
     ("Open", Availability::Have),
     ("Have", Availability::Have),
@@ -36,7 +35,6 @@ pub fn availability(status: Option<&str>) -> Availability {
         .map_or(Availability::Skipped, |(_, a)| *a)
 }
 
-/// The statuses that bucket into `a`, for server-side `getAllBooks` filters.
 pub fn statuses_for(a: Availability) -> impl Iterator<Item = &'static str> {
     STATUSES
         .iter()

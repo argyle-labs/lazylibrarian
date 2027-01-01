@@ -1,14 +1,15 @@
 plugin_toolkit::instrument::bootstrap!();
 
-#[allow(unused_imports)]
-use lazylibrarian::tools as _;
+use plugin_toolkit::media::MediaType;
+use plugin_toolkit::plugin::PluginServer;
 
 fn main() -> plugin_toolkit::anyhow::Result<()> {
-    use plugin_toolkit::media::MediaType;
-    plugin_toolkit::plugin::Plugin::named("lazylibrarian")
+    lazylibrarian::tools::link_anchor();
+    PluginServer::named("lazylibrarian", plugin_toolkit::plugin_version!())
         .tools(["lazylibrarian."])
         .service(lazylibrarian::LazylibrarianBackend::new("lazylibrarian"))
         .media(lazylibrarian::LlMedia::acquires(MediaType::Ebooks))
         .media(lazylibrarian::LlMedia::acquires(MediaType::Audiobooks))
+        .instance_config::<lazylibrarian::instance::LazylibrarianInstance>()
         .serve()
 }

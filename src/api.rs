@@ -14,8 +14,7 @@ pub struct Ll {
     http: HttpClient,
 }
 
-#[orca_struct]
-#[derive(PartialEq)]
+#[orca::object(eq)]
 pub struct Book {
     pub id: String,
     pub title: String,
@@ -30,8 +29,7 @@ pub struct Book {
     pub series: Option<String>,
 }
 
-#[orca_struct]
-#[derive(PartialEq)]
+#[orca::object(eq)]
 pub struct Author {
     pub id: String,
     pub name: String,
@@ -40,7 +38,6 @@ pub struct Author {
     pub total_books: Option<u64>,
 }
 
-/// LazyLibrarian, or something in front of it, answered 502/503/504.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UpstreamUnavailable {
     pub cmd: String,
@@ -341,8 +338,6 @@ pub fn parse_book(row: &Value) -> Book {
     }
 }
 
-/// `getAuthor` answers `{"author": [row], "books": [rows]}`; its book rows come
-/// from the bare `books` table, so the author name is taken from the author row.
 pub fn parse_author_books(v: &Value, author_id: &str) -> Result<Vec<Book>> {
     let row = match v.get("author") {
         Some(Value::Array(r)) => r.first(),

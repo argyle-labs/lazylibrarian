@@ -1,6 +1,6 @@
 [package]
 name = "lazylibrarian"
-version = "0.0.0"
+version = "0.0.9"
 license = "LicenseRef-PolyForm-Strict-1.0.0"
 edition = "2021"
 description = "LazyLibrarian ebook/audiobook library manager — orca service-backend"
@@ -18,7 +18,7 @@ name = "lazylibrarian"
 path = "src/main.rs"
 
 [dependencies]
-plugin-toolkit = { git = "https://github.com/argyle-labs/orca", branch = "main", package = "orca-plugin-toolkit", default-features = false, features = ["tools", "db", "delegated-http"] }
+plugin-toolkit = { git = "https://github.com/argyle-labs/orca", branch = "feat/core-complete", package = "orca-plugin-toolkit", default-features = false, features = ["tools", "db", "delegated-http"] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt"] }

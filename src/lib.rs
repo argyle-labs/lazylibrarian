@@ -42,21 +42,12 @@ impl ServiceBackend for LazylibrarianBackend {
 }
 
 pub mod api;
+pub mod instance;
 pub mod media;
 pub mod parity;
 pub mod tools;
 
 pub use media::LlMedia;
-
-use plugin_toolkit::clap;
-
-#[plugin_toolkit::endpoint_resource(plugin = "lazylibrarian")]
-pub struct LazylibrarianEndpoint {
-    pub name: String,
-    #[secret]
-    pub api_key: String,
-    pub enabled: bool,
-}
 
 #[cfg(test)]
 mod tests {
@@ -336,28 +327,6 @@ mod tests {
                 assert!(!e.contains("hunter2hunter2"), "{e}");
             },
         );
-    }
-
-    #[test]
-    fn connect_fails_when_the_api_key_secret_is_missing() {
-        let caps = Arc::new(Mutex::new(Vec::new()));
-        let log = caps.clone();
-        let e = plugin_toolkit::capsink::with_cap_sink(
-            Box::new(move |cap: &str, _: &str| {
-                log.lock().unwrap().push(cap.to_string());
-                match cap {
-                    "secret.op" => Ok(serde_json::to_string(&plugin_toolkit::abi::SecretReply {
-                        value: None,
-                        found: false,
-                    })
-                    .unwrap()),
-                    _ => Err(format!("unexpected {cap}")),
-                }
-            }),
-            || block(tools::connect("ll")).err().unwrap(),
-        );
-        assert!(format!("{e:#}").contains("lazylibrarian"), "{e:#}");
-        assert_eq!(*caps.lock().unwrap(), vec!["secret.op"]);
     }
 
     #[test]
